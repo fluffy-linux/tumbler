@@ -195,56 +195,43 @@ tumbler_util_get_supported_uri_schemes (void)
 }
 
 
-static gchar *
-tumbler_util_get_settings_filename (void)
-{
-  gchar *path;
-  const gchar filename[] = "tumbler" G_DIR_SEPARATOR_S "tumbler.rc";
-  const gchar *const *dirs;
-  guint n;
-
-  /* check user directory */
-  path = g_build_filename (g_get_user_config_dir (), filename, NULL);
-  if (g_file_test (path, G_FILE_TEST_IS_REGULAR))
-    return path;
-  g_free (path);
-
-  dirs = g_get_system_config_dirs ();
-  if (G_UNLIKELY (dirs == NULL))
-    return FALSE;
-
-  /* look in system config dirs */
-  for (n = 0; dirs[n] != NULL; n++)
-    {
-      path = g_build_filename (dirs[n], filename, NULL);
-      if (g_file_test (path, G_FILE_TEST_IS_REGULAR))
-        return path;
-      g_free (path);
-    }
-
-  return NULL;
-}
-
-
-
 GKeyFile *
 tumbler_util_get_settings (void)
 {
   GKeyFile *settings;
+  GString *all;
   GError *err = NULL;
+  const gchar *const *dirs;
   gchar *filename;
+  gchar *data;
+  gint n;
 
   settings = g_key_file_new ();
-  filename = tumbler_util_get_settings_filename ();
+  all = g_string_new (NULL);
+  dirs = g_get_system_config_dirs ();
 
-  if (filename != NULL
-      && !g_key_file_load_from_file (settings, filename, 0, &err))
+  /* join all the files there are: a key's last value counts, so the system config dirs
+   * come from the last to the first, and then the user directory */
+  for (n = g_strv_length ((GStrv) dirs); n >= 0; n--)
     {
-      g_critical ("Unable to load settings from \"%s\": %s", filename, err->message);
-      g_error_free (err);
+      filename = g_build_filename (n > 0 ? dirs[n - 1] : g_get_user_config_dir (),
+                                   "tumbler", "tumbler.rc", NULL);
+
+      if (g_key_file_load_from_file (settings, filename, 0, &err))
+        {
+          data = g_key_file_to_data (settings, NULL, NULL);
+          g_string_append (all, data);
+          g_free (data);
+        }
+      else if (!g_error_matches (err, G_FILE_ERROR, G_FILE_ERROR_NOENT))
+        g_critical ("Unable to load settings from \"%s\": %s", filename, err->message);
+
+      g_clear_error (&err);
+      g_free (filename);
     }
 
-  g_free (filename);
+  g_key_file_load_from_data (settings, all->str, all->len, 0, NULL);
+  g_string_free (all, TRUE);
 
   return settings;
 }
