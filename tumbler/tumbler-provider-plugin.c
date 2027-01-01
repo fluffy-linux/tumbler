@@ -105,12 +105,9 @@ static gboolean
 tumbler_provider_plugin_load (GTypeModule *type_module)
 {
   TumblerProviderPlugin *plugin = TUMBLER_PROVIDER_PLUGIN (type_module);
-  gchar *path;
 
   /* load the module using the runtime link editor */
-  path = g_build_filename (TUMBLER_PLUGIN_DIRECTORY, type_module->name, NULL);
-  plugin->library = g_module_open (path, G_MODULE_BIND_LAZY | G_MODULE_BIND_LOCAL);
-  g_free (path);
+  plugin->library = g_module_open (type_module->name, G_MODULE_BIND_LAZY | G_MODULE_BIND_LOCAL);
 
   /* check if the load operation was successful */
   if (G_LIKELY (plugin->library != NULL))

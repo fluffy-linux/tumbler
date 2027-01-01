@@ -26,6 +26,8 @@
 #include "tumbler-provider-plugin.h"
 #include "tumbler-util.h"
 
+#include <glob.h>
+
 #ifdef HAVE_STRING_H
 #include <string.h>
 #endif
@@ -156,16 +158,26 @@ tumbler_provider_factory_load_plugins (TumblerProviderFactory *factory)
 {
   TumblerProviderPlugin *plugin;
   const gchar *basename;
+  gchar *path;
   GList *lp;
   GList *plugins = NULL;
   GDir *dir;
+  glob_t dirs;
 
   g_return_val_if_fail (TUMBLER_IS_PROVIDER_FACTORY (factory), NULL);
 
-  /* try to open the plugin directory for reading */
-  dir = g_dir_open (TUMBLER_PLUGIN_DIRECTORY, 0, NULL);
-  if (dir != NULL)
+  /* the plugin directory can be a list with `*' for a component: then it is
+   * the directory of every package */
+  if (glob (TUMBLER_PLUGIN_DIRECTORY, GLOB_PATHS, NULL, &dirs) != 0)
+    return NULL;
+
+  for (gsize i = 0; i < dirs.gl_pathc; i++)
     {
+      /* try to open the plugin directory for reading */
+      dir = g_dir_open (dirs.gl_pathv[i], 0, NULL);
+      if (dir == NULL)
+        continue;
+
       /* iterate over all files in the plugin directory */
       for (basename = g_dir_read_name (dir);
            basename != NULL;
@@ -174,9 +186,11 @@ tumbler_provider_factory_load_plugins (TumblerProviderFactory *factory)
           /* check if this is a valid plugin file */
           if (g_str_has_suffix (basename, "." G_MODULE_SUFFIX))
             {
+              path = g_build_filename (dirs.gl_pathv[i], basename, NULL);
+
               /* check if we already have that module */
               for (lp = tumbler_provider_plugins; lp != NULL; lp = lp->next)
-                if (g_str_equal (G_TYPE_MODULE (lp->data)->name, basename))
+                if (g_str_equal (G_TYPE_MODULE (lp->data)->name, path))
                   break;
 
               /* use or allocate a new plugin for the file */
@@ -188,9 +202,11 @@ tumbler_provider_factory_load_plugins (TumblerProviderFactory *factory)
               else
                 {
                   /* allocate a new plugin and add it to our list */
-                  plugin = tumbler_provider_plugin_new (basename);
+                  plugin = tumbler_provider_plugin_new (path);
                   tumbler_provider_plugins = g_list_prepend (tumbler_provider_plugins, plugin);
                 }
+
+              g_free (path);
 
               /* try to load the plugin */
               if (g_type_module_use (G_TYPE_MODULE (plugin)))
@@ -207,6 +223,8 @@ tumbler_provider_factory_load_plugins (TumblerProviderFactory *factory)
       /* close the directory handle */
       g_dir_close (dir);
     }
+
+  globfree (&dirs);
 
   return plugins;
 }

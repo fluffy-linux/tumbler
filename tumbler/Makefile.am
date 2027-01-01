@@ -70,13 +70,18 @@ libtumbler_1_la_SOURCES =						\
 	$(libtumbler_sources)						\
 	$(libtumbler_headers)
 
+# Where the plugins are searched for: a list of directories, in which `*' can
+# stand for a component.
+pluginpath = $(libdir)/tumbler-$(TUMBLER_VERSION_API)/plugins
+
 libtumbler_1_la_CFLAGS =						\
 	-DDATADIR=\"$(datadir)\"					\
 	-DPACKAGE_LOCALE_DIR=\"$(localedir)\"				\
 	-DG_LOG_DOMAIN=\"tumbler\"					\
 	-DTUMBLER_COMPILATION						\
 	-DTUMBLER_VERSION_API=\"$(TUMBLER_VERSION_API)\"		\
-	-DTUMBLER_PLUGIN_DIRECTORY=\"$(libdir)/tumbler-$(TUMBLER_VERSION_API)/plugins\" \
+	-DTUMBLER_PLUGIN_DIRECTORY=\"$(pluginpath)\" \
+	-DTUMBLER_CACHE_DIRECTORY=\"$(libdir)/tumbler-$(TUMBLER_VERSION_API)/plugins/cache\" \
 	-I$(top_srcdir)							\
 	$(GDK_PIXBUF_CFLAGS)						\
 	$(GIO_CFLAGS)							\

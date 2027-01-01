@@ -119,8 +119,7 @@ tumbler_cache_plugin_load (GTypeModule *type_module)
   gchar *path;
 
   /* load the module using the runtime link eeditor */
-  path = g_build_filename (TUMBLER_PLUGIN_DIRECTORY, G_DIR_SEPARATOR_S,
-                           "cache", G_DIR_SEPARATOR_S, type_module->name, NULL);
+  path = g_build_filename (TUMBLER_CACHE_DIRECTORY, type_module->name, NULL);
   plugin->library = g_module_open (path, G_MODULE_BIND_LAZY | G_MODULE_BIND_LOCAL);
   g_free (path);
 
